@@ -1,4 +1,4 @@
-import { Player } from "./game";
+import { Player } from './player';
 
 export interface Card {
   play(player?: Player): void;

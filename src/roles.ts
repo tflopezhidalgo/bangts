@@ -56,6 +56,6 @@ export class Renegade implements Role {
   }
 
   name(): string {
-    return 'Renegade'
+    return 'Renegade';
   }
 }
