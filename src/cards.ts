@@ -1,11 +1,27 @@
 import { Player } from './player';
 
 export interface Card {
-  play(player?: Player): void;
+  canBePlayedInTurn(): boolean;
+
+  play(target?: Player): void;
 }
 
 export class Bang implements Card {
-  play(player: Player): void {
-    player.onDamage();
+  canBePlayedInTurn() {
+    return true;
+  } 
+
+  play(target: Player): void {
+    target.onDamage();
+  }
+}
+
+export class Missed implements Card {
+  canBePlayedInTurn() {
+    return false;
+  } 
+
+  play(): void {
+    console.log('Oops, missed that one.')
   }
 }
