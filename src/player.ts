@@ -1,5 +1,5 @@
 import { Role } from './roles';
-import { Card } from './cards';
+import { Missed, Card } from './cards';
 import { Deck } from './game';
 
 /**
@@ -15,9 +15,15 @@ export interface Player {
 
   onDamage(): void;
 
-  onDead(cb: (r: string) => void): void;
+  onDead(cb: (r: Role) => void): void;
 
-  objectiveAccomplished(deadRoles: string[]): boolean;
+  onWin(cb: () => void): void;
+
+  introduceTo(others: Player[]): void;
+
+  onRoleJoined(role: Role): void;
+
+  onRoleDied(role: Role): void;
 }
 
 /**
@@ -35,7 +41,7 @@ export class AutomaticPlayer implements Player {
 
   private bullets: number;
 
-  private onDeadCallback: (r: string) => void;
+  private onDeadCallback: (r: Role) => void;
 
   constructor({
     name,
@@ -60,29 +66,30 @@ export class AutomaticPlayer implements Player {
   }
 
   play(players: Player[]): void {
-    console.log(this.name, 'playing.');
+    console.log(this.name, "'s turn");
 
     const cards = this.deck.draw(2);
 
     console.log(this.name, 'grabbed 2 cards', cards);
-
     this.hand = this.hand.concat(cards);
-    const card = this.hand.pop();
 
-    console.log('Card', card);
-
+    // Play phase.
+    const card = this.takeFromHand(this.hand.length - 1);
+    
     if (card) {
-      console.log(this.name, 'playing card', card);
-      card.play(players[0]);
+      if (card.canBePlayedInTurn()) {
+        console.log(this.name, 'playing card', card);
+        card.play(players[0]);
+      } else {
+        this.hand.push(card);
+      }
     }
-    // Look at your hand.
-    // Play as many blue cards or green ones you want.
-    // At the end of the round we need to have as much as lives we have.
 
-    while (this.hand.length > this.life()) {
-      const current = this.hand.pop();
-      this.discardDeck.add(current!);
-    }
+    // Discard phase.
+    const discard = this.hand.splice(0, this.hand.length - this.bullets);
+
+    console.log(this.name, 'discarding cards', discard);
+    discard.map(d => this.discardDeck.add(d));
   }
 
   isDead(): boolean {
@@ -90,7 +97,12 @@ export class AutomaticPlayer implements Player {
   }
 
   onDamage(): void {
-    // Play any "covering" card
+    const missedIdx = this.hand.findIndex(c => c instanceof Missed)
+    if (missedIdx !== -1) {
+      const missed = this.takeFromHand(missedIdx);
+      missed?.play();
+      return;
+    }
 
     console.log(this.name, 'received damage');
 
@@ -100,20 +112,36 @@ export class AutomaticPlayer implements Player {
     } else {
       const role = this.getRole();
       console.log(this.name, ' dead!');
-      this.onDeadCallback(role.name());
+      this.onDeadCallback(role);
     }
   }
 
-  onDead(cb: (r: string) => void): void {
+  onDead(cb: (r: Role) => void): void {
     this.onDeadCallback = cb;
   }
 
-  objectiveAccomplished(deadRoles: string[]): boolean {
-    return this.role.won(deadRoles);
+  onWin(cb: () => void): void {
+    this.role.onWin(cb);
+  }
+
+  introduceTo(others: Player[]): void {
+    others.forEach((o) => o.onRoleJoined(this.role));
+  }
+
+  onRoleJoined(role: Role): void {
+    role.announceJoinTo(this.role);
+  }
+
+  onRoleDied(role: Role): void {
+    role.announceDeathTo(this.role);
   }
 
   private getRole(): Role {
     return this.role;
+  }
+
+  private takeFromHand(index: number): Card | undefined {
+    return this.hand.splice(index, 1)[0];
   }
 
   private life(): number {
@@ -144,11 +172,23 @@ export class HumanPlayer implements Player {
     throw new Error('HumanPlayer.onDamage not implemented');
   }
 
-  onDead(cb: (r: string) => void): void {
+  onDead(cb: (r: Role) => void): void {
     throw new Error('HumanPlayer.onDead not implemented');
   }
 
-  objectiveAccomplished(deadRoles: string[]): boolean {
-    throw new Error('HumanPlayer.objectiveAccomplished not implemented');
+  onWin(cb: () => void): void {
+    throw new Error('HumanPlayer.onWin not implemented');
+  }
+
+  introduceTo(others: Player[]): void {
+    throw new Error('HumanPlayer.introduceTo not implemented');
+  }
+
+  onRoleJoined(role: Role): void {
+    throw new Error('HumanPlayer.onRoleJoined not implemented');
+  }
+
+  onRoleDied(role: Role): void {
+    throw new Error('HumanPlayer.onRoleDied not implemented');
   }
 }

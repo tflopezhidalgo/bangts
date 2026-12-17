@@ -1,4 +1,4 @@
-import { Sheriff } from './roles';
+import { Role, Sheriff } from './roles';
 import { Card } from './cards';
 import { Player } from './player';
 import { sleep } from './utils/sleep';
@@ -31,13 +31,11 @@ export class BangGame implements Game {
   private players: Player[];
 
   private sheriff?: Sheriff;
-  private deadRoles: string[];
 
   private gameFinished: boolean;
 
   constructor() {
     this.players = [];
-    this.deadRoles = [];
 
     this.gameFinished = false;
   }
@@ -48,8 +46,9 @@ export class BangGame implements Game {
     while (!this.isOver()) {
       for (const player of this.players) {
         if (!player.isDead()) {
+          console.log('-------------')
           player.play(this.players.filter((p) => p !== player));
-          await sleep(2000);
+          await sleep(1000);
         }
       }
     }
@@ -57,20 +56,23 @@ export class BangGame implements Game {
     console.log('Game finished.');
   }
 
-  onPlayerDead(roleName: string) {
-    this.deadRoles.push(roleName);
+  onPlayerDead(role: Role) {
+    this.players.forEach((p) => p.onRoleDied(role));
+  }
 
-    for (const player of this.players) {
-      if (player.objectiveAccomplished(this.deadRoles)) {
-        console.log(player.name, 'won!');
-        this.gameFinished = true;
-        break;
-      }
-    }
+  onPlayerWon(winner: Player) {
+    if (this.gameFinished) return;
+
+    console.log(winner.name, 'won!');
+    this.gameFinished = true;
   }
 
   addPlayer(p: Player) {
-    p.onDead((n) => this.onPlayerDead(n));
+    p.onDead((r) => this.onPlayerDead(r));
+    p.onWin(() => this.onPlayerWon(p));
+
+    p.introduceTo(this.players);
+    this.players.forEach((other) => other.introduceTo([p]));
 
     this.players.push(p);
   }
